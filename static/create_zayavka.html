@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Создать заявку — КАЙРОС</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="user-body">
+  <header class="site-header">
+    <div class="header-container">
+      <img src="/static/media/logo.jpg" alt="Логотип" class="logo" onerror="this.style.display='none'">
+      <h1 class="site-title">КАЙРОС</h1>
+    </div>
+    <nav class="main-nav">
+      <div class="nav-buttons">
+        <a href="/static/zayavki.html" class="btn btn-action-outline">Мои заявки</a>
+        <a href="#" class="btn btn-secondary" onclick="localStorage.clear(); window.location.href='/';">Выход</a>
+      </div>
+    </nav>
+  </header>
+  <main class="site-content">
+    <section class="auth-section">
+      <h2>Создать заявку</h2>
+      <div id="error" class="error-message" style="display:none"></div>
+      <form id="form" class="auth-form">
+        <div class="form-group">
+          <label>Услуга</label>
+          <select id="uslugi_id" class="form-select" required></select>
+        </div>
+        <div class="form-group"><label>Дата начала</label><input type="date" id="data_nachala" required></div>
+        <div class="form-group"><label>Маршрут</label><input type="text" id="marshrut" placeholder="Нижний Новгород → Москва" required></div>
+        <div class="form-group"><label>Описание груза</label><textarea id="opisanie_gruza" rows="3"></textarea></div>
+        <div class="form-group">
+          <label>Способ оплаты</label>
+          <select id="sposob_oplaty" class="form-select">
+            <option value="наличными">наличными</option>
+            <option value="безналичный расчёт">безналичный расчёт</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-action btn-block">Отправить</button>
+      </form>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-container">
+      <p>ООО «КАЙРОС» · 603141, г. Нижний Новгород, ул. Шапошникова, д. 15 литер А, оф. 206</p>
+      <p>ОГРН 1165261050019 · ИНН 5261102951 · КПП 526101001</p>
+      <p>Тел.: +7 (950) 620-21-75 · a.kalinkin@kairos-ltd.ru · kairos-ltd.ru</p>
+    </div>
+  </footer>
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/static/auth.html';
+    async function loadUslugi() {
+      const res = await fetch('/api/uslugi');
+      const rows = await res.json();
+      const sel = document.getElementById('uslugi_id');
+      sel.innerHTML = '<option value="">— выберите услугу —</option>';
+      for (const u of rows) {
+        const o = document.createElement('option');
+        o.value = u.id_uslugi;
+        o.textContent = u.nazvanie;
+        sel.appendChild(o);
+      }
+    }
+    loadUslugi();
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('error');
+      err.style.display = 'none';
+      const res = await fetch('/api/zayavki', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},
+        body: JSON.stringify({
+          uslugi_id: parseInt(document.getElementById('uslugi_id').value),
+          data_nachala: document.getElementById('data_nachala').value,
+          marshrut: document.getElementById('marshrut').value.trim(),
+          opisanie_gruza: document.getElementById('opisanie_gruza').value.trim(),
+          sposob_oplaty: document.getElementById('sposob_oplaty').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.detail || 'Ошибка'; err.style.display = 'block'; return; }
+      window.location.href = '/static/zayavki.html';
+    });
+  </script>
+</body>
+</html>

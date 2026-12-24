@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Регистрация — КАЙРОС</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="user-body">
+  <main class="site-content">
+    <section class="auth-section">
+      <h2>Регистрация</h2>
+      <div id="error" class="error-message" style="display:none"></div>
+      <form id="regForm" class="auth-form">
+        <div class="form-group"><label>ФИО</label><input type="text" id="fio" placeholder="Иванов Иван Иванович" required></div>
+        <div class="form-group"><label>Логин</label><input type="text" id="login" placeholder="ivan2026" required></div>
+        <div class="form-group"><label>Телефон</label><input type="text" id="telefon" placeholder="8(999)123-45-67" required></div>
+        <div class="form-group"><label>Email</label><input type="email" id="pochta" placeholder="ivan@example.com" required></div>
+        <div class="form-group"><label>Пароль</label><input type="password" id="parol" placeholder="Минимум 8 символов" required></div>
+        <button type="submit" class="btn btn-action btn-block">Создать пользователя</button>
+      </form>
+      <p class="auth-link">Уже есть аккаунт? <a href="/static/auth.html">Войти</a></p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-container">
+      <p>ООО «КАЙРОС» · 603141, г. Нижний Новгород, ул. Шапошникова, д. 15 литер А, оф. 206</p>
+      <p>ОГРН 1165261050019 · ИНН 5261102951 · КПП 526101001</p>
+      <p>Тел.: +7 (950) 620-21-75 · a.kalinkin@kairos-ltd.ru · kairos-ltd.ru</p>
+    </div>
+  </footer>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('regForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('error');
+      err.style.display = 'none';
+      const fio = document.getElementById('fio').value.trim();
+      const login = document.getElementById('login').value.trim();
+      const telefon = document.getElementById('telefon').value.trim();
+      const pochta = document.getElementById('pochta').value.trim();
+      const parol = document.getElementById('parol').value;
+      const errors = [];
+      if (!/^[А-Яа-яЁё\s]+$/.test(fio)) errors.push('ФИО: только кириллица и пробелы');
+      if (!/^[a-zA-Z0-9]{6,}$/.test(login)) errors.push('Логин: только латиница и цифры, не менее 6 символов');
+      if (!/^8\(\d{3}\)\d{3}-\d{2}-\d{2}$/.test(telefon)) errors.push('Телефон: формат 8(XXX)XXX-XX-XX');
+      if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(pochta)) errors.push('Email: только латиница, формат name@domain.tld');
+      if (parol.length < 8) errors.push('Пароль: минимум 8 символов');
+      if (errors.length) { err.textContent = errors.join('; '); err.style.display = 'block'; return; }
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({fio, login, telefon, pochta, parol})
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        let msg = data.detail || 'Ошибка регистрации';
+        if (Array.isArray(msg)) msg = msg.map(x => x.msg).join('; ');
+        err.textContent = msg; err.style.display = 'block'; return;
+      }
+      window.location.href = '/static/auth.html';
+    });
+    const phone = document.getElementById('telefon');
+    phone.addEventListener('focus', () => { if (!phone.value) phone.value = '8('; });
+    phone.addEventListener('input', () => {
+      let d = phone.value.replace(/\D/g, '');
+      if (d && d[0] !== '8') d = '8' + d;
+      d = d.substring(0, 11);
+      let f = '';
+      if (d.length > 0) f += d[0];
+      if (d.length > 1) f += '(' + d.substring(1, 4);
+      if (d.length >= 4) f += ')';
+      if (d.length > 4) f += d.substring(4, 7);
+      if (d.length > 7) f += '-' + d.substring(7, 9);
+      if (d.length > 9) f += '-' + d.substring(9, 11);
+      phone.value = f;
+    });
+  });
+  </script>
+</body>
+</html>

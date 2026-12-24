@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Админ-панель — КАЙРОС</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="admin-body">
+  <header class="site-header">
+    <div class="header-container">
+      <img src="/static/media/logo.jpg" alt="Логотип" class="logo" onerror="this.style.display='none'">
+      <h1 class="site-title">КАЙРОС — Админ</h1>
+    </div>
+    <button class="burger-menu" type="button" onclick="toggleMenu()">☰ Меню</button>
+    <nav class="main-nav" id="mainNav">
+      <div class="nav-buttons">
+        <a href="/" class="btn btn-action-outline">Главная</a>
+        <a href="#" class="btn btn-secondary" onclick="localStorage.clear(); window.location.href='/';">Выход</a>
+      </div>
+    </nav>
+  </header>
+  <main class="site-content">
+    <section class="admin-panel-wrapper">
+      <div class="admin-title-bar">Панель администратора</div>
+      <form id="filterForm" class="filter-form">
+        <select id="filter">
+          <option value="">Все статусы</option>
+          <option value="1">Новая</option>
+          <option value="2">В работе</option>
+          <option value="3">Выполнена</option>
+          <option value="4">Отменена</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Применить</button>
+      </form>
+      <div id="list" class="admin-cards-grid"></div>
+      <div id="pagination" class="pagination"></div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-container">
+      <p>ООО «КАЙРОС» · 603141, г. Нижний Новгород, ул. Шапошникова, д. 15 литер А, оф. 206</p>
+      <p>ОГРН 1165261050019 · ИНН 5261102951 · КПП 526101001</p>
+      <p>Тел.: +7 (950) 620-21-75 · a.kalinkin@kairos-ltd.ru · kairos-ltd.ru</p>
+    </div>
+  </footer>
+  <script>
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    if (!token || Number(user.role_id) !== 2) window.location.href = '/static/auth.html';
+    let currentPage = 1;
+    async function load(page = 1) {
+      currentPage = page;
+      const filter = document.getElementById('filter').value;
+      const params = new URLSearchParams({page: page, limit: 3});
+      if (filter) params.append('filter', filter);
+      const res = await fetch('/api/admin/zayavki?' + params, {
+        headers: {'Authorization': 'Bearer ' + token}
+      });
+      if (res.status === 401 || res.status === 403) { localStorage.clear(); window.location.href = '/static/auth.html'; return; }
+      const data = await res.json();
+      const rows = data.rows || data;
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      if (!rows.length) list.innerHTML = '<p>Заявок нет.</p>';
+      else for (const r of rows) {
+        const card = document.createElement('div');
+        card.className = 'admin-card-new';
+        card.innerHTML = `
+          <div class="card-header-new">Заявка №${r.id}</div>
+          <div class="card-body-new">
+            <p><strong>Клиент:</strong> ${r.user}</p>
+            <p><strong>Услуга:</strong> ${r.usluga}</p>
+            <p><strong>Дата:</strong> ${r.data}</p>
+            <p><strong>Маршрут:</strong> ${r.marshrut || '—'}</p>
+            <p><strong>Груз:</strong> ${r.opisanie_gruza || '—'}</p>
+            <p><strong>Оплата:</strong> ${r.sposob_oplaty || '—'}</p>
+            <p><strong>Статус:</strong> ${r.status}</p>
+            <div class="card-status-form">
+              <select class="status-dropdown" onchange="changeStatus(${r.id}, this.value)">
+                <option value="1" ${r.status_id===1?'selected':''}>Новая</option>
+                <option value="2" ${r.status_id===2?'selected':''}>В работе</option>
+                <option value="3" ${r.status_id===3?'selected':''}>Выполнена</option>
+                <option value="4" ${r.status_id===4?'selected':''}>Отменена</option>
+              </select>
+            </div>
+          </div>`;
+        list.appendChild(card);
+      }
+      const pg = document.getElementById('pagination');
+      pg.innerHTML = '';
+      const totalPages = data.totalPages || 1;
+      for (let i = 1; i <= totalPages; i++) {
+        const a = document.createElement('a');
+        a.href = '#'; a.textContent = i;
+        if (i === currentPage) a.className = 'active';
+        a.onclick = (e) => { e.preventDefault(); load(i); };
+        pg.appendChild(a);
+      }
+    }
+    async function changeStatus(id, statusId) {
+      await fetch(`/api/admin/zayavki/${id}/status`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},
+        body: JSON.stringify({status_id: parseInt(statusId)})
+      });
+      load(currentPage);
+    }
+    document.getElementById('filterForm').addEventListener('submit', (e) => { e.preventDefault(); load(1); });
+    load(1);
+  </script>
+</body>
+</html>

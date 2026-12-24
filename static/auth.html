@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Вход — КАЙРОС</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="user-body">
+  <main class="site-content">
+    <section class="auth-section">
+      <h2>Вход</h2>
+      <div id="error" class="error-message" style="display:none"></div>
+      <form id="loginForm" class="auth-form">
+        <div class="form-group"><label>Логин</label><input type="text" id="login" required></div>
+        <div class="form-group"><label>Пароль</label><input type="password" id="parol" required></div>
+        <button type="submit" class="btn btn-primary btn-block">Войти</button>
+      </form>
+      <p class="auth-link">Еще не зарегистрированы? <a href="/static/register.html">Регистрация</a></p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-container">
+      <p>ООО «КАЙРОС» · 603141, г. Нижний Новгород, ул. Шапошникова, д. 15 литер А, оф. 206</p>
+      <p>ОГРН 1165261050019 · ИНН 5261102951 · КПП 526101001</p>
+      <p>Тел.: +7 (950) 620-21-75 · a.kalinkin@kairos-ltd.ru · kairos-ltd.ru</p>
+    </div>
+  </footer>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('error');
+        err.style.display = 'none';
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            login: document.getElementById('login').value.trim(),
+            parol: document.getElementById('parol').value.trim()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) { err.textContent = data.detail || 'Ошибка входа'; err.style.display = 'block'; return; }
+        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        const roleId = Number(data.user.role_id);
+        window.location.href = roleId === 2 ? '/static/admin.html' : '/static/zayavki.html';
+      });
+    });
+  </script>
+</body>
+</html>

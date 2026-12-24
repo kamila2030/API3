@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мои заявки — КАЙРОС</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="user-body">
+  <header class="site-header">
+    <div class="header-container">
+      <img src="/static/media/logo.jpg" alt="Логотип" class="logo" onerror="this.style.display='none'">
+      <h1 class="site-title">КАЙРОС</h1>
+    </div>
+    <button class="burger-menu" type="button" onclick="toggleMenu()">☰ Меню</button>
+    <nav class="main-nav" id="mainNav">
+      <div class="nav-buttons">
+        <a href="/static/create_zayavka.html" class="btn btn-action">Создать заявку</a>
+        <a href="#" class="btn btn-secondary" onclick="localStorage.clear(); window.location.href='/';">Выход</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="site-content">
+    <section class="zayvki-section">
+      <h2>Мои заявки</h2>
+      <div id="list" class="cards-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-container">
+      <p>ООО «КАЙРОС» · 603141, г. Нижний Новгород, ул. Шапошникова, д. 15 литер А, оф. 206</p>
+      <p>ОГРН 1165261050019 · ИНН 5261102951 · КПП 526101001</p>
+      <p>Тел.: +7 (950) 620-21-75 · a.kalinkin@kairos-ltd.ru · kairos-ltd.ru</p>
+    </div>
+  </footer>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/static/auth.html';
+
+    async function load() {
+      const res = await fetch('/api/zayavki/my', {
+        headers: {'Authorization': 'Bearer ' + token}
+      });
+      if (res.status === 401) {
+        localStorage.clear();
+        window.location.href = '/static/auth.html';
+        return;
+      }
+      const rows = await res.json();
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      if (!rows.length) {
+        list.innerHTML = '<p>Заявок пока нет.</p>';
+        return;
+      }
+      for (const r of rows) {
+        const card = document.createElement('div');
+        card.className = 'zayvka-card';
+
+        let reviewBlock = '';
+        if (r.otziv) {
+          reviewBlock = `
+            <div class="review-section">
+              <span class="info-label">Ваш отзыв:</span>
+              <p class="review-text">${r.otziv}</p>
+              <div class="stars-display">${'★'.repeat(r.zvezda)}${'☆'.repeat(5 - r.zvezda)}</div>
+            </div>`;
+        } else if (r.status === 'Выполнена') {
+          reviewBlock = `
+            <div class="review-section">
+              <form class="review-form" onsubmit="submitReview(event, ${r.id_zayavki})">
+                <span class="info-label">Оцените качество услуги:</span>
+                <div class="stars-input" id="stars-${r.id_zayavki}">
+                  ${[1,2,3,4,5].map(i => `<span class="star" data-value="${i}" onclick="setStar(${r.id_zayavki}, ${i})">★</span>`).join('')}
+                </div>
+                <input type="hidden" id="zvezda-${r.id_zayavki}" value="0">
+                <textarea id="koment-${r.id_zayavki}" rows="2" placeholder="Напишите пару слов о качестве услуги..." required></textarea>
+                <button type="submit" class="btn btn-action btn-block">Оставить отзыв</button>
+              </form>
+            </div>`;
+        } else {
+          reviewBlock = `
+            <div class="review-section">
+              <div class="review-hint">Отзыв можно оставить после выполнения заявки.</div>
+            </div>`;
+        }
+
+        card.innerHTML = `
+          <div class="zayvka-header">
+            <div>Заявка №${r.id_zayavki}</div>
+            <div class="zayvka-status">${r.status}</div>
+          </div>
+          <div class="zayvka-body">
+            <div class="zayvka-info-group"><span class="info-label">Услуга</span><span class="info-value">${r.usluga}</span></div>
+            <div class="zayvka-info-group"><span class="info-label">Дата</span><span class="info-value">${r.data_nachala}</span></div>
+            <div class="zayvka-info-group"><span class="info-label">Маршрут</span><span class="info-value">${r.marshrut || '—'}</span></div>
+            <div class="zayvka-info-group"><span class="info-label">Груз</span><span class="info-value">${r.opisanie_gruza || '—'}</span></div>
+            <div class="zayvka-info-group"><span class="info-label">Оплата</span><span class="info-value">${r.sposob_oplaty || '—'}</span></div>
+            ${reviewBlock}
+          </div>`;
+        list.appendChild(card);
+      }
+    }
+
+    function setStar(id, value) {
+      document.getElementById('zvezda-' + id).value = value;
+      const container = document.getElementById('stars-' + id);
+      container.querySelectorAll('.star').forEach(s => {
+        const v = parseInt(s.dataset.value);
+        s.style.color = v <= value ? '#fbbf24' : '#d1d5db';
+      });
+    }
+
+    async function submitReview(e, id) {
+      e.preventDefault();
+      const zvezda = parseInt(document.getElementById('zvezda-' + id).value);
+      const koment = document.getElementById('koment-' + id).value.trim();
+      if (zvezda < 1) { alert('Выберите оценку от 1 до 5'); return; }
+      const res = await fetch('/api/otziv', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},
+        body: JSON.stringify({zayavka_id: id, koment, zvezda})
+      });
+      if (res.ok) {
+        load();
+      } else {
+        const d = await res.json();
+        alert(d.detail || 'Ошибка');
+      }
+    }
+
+    load();
+  </script>
+  <script src="/static/js/script.js"></script>
+</body>
+</html>
